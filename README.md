@@ -2,7 +2,7 @@
 
 > A Unity 2D brick-breaker practice game with three levels, written in C# as tutorial practice.
 
-Unity 2D 打磚塊練習專案,共三個關卡。這是 2021 年 4 月跟著教學做的練習。
+Unity 2D 打磚塊練習專案,共三個關卡。這是跟著教學做的練習 (repo 描述為 "Tutorial practice")。2021 年 4 月提交到 GitHub,`.meta` 檔記錄的檔案建立時間是 2018 年 1 月。
 
 ## 內容
 
