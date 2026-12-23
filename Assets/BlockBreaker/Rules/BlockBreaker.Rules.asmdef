@@ -1,0 +1,6 @@
+{
+    "name": "BlockBreaker.Rules",
+    "rootNamespace": "BlockBreaker",
+    "references": ["Kit.Core"],
+    "noEngineReferences": true
+}

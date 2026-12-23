@@ -1,0 +1,9 @@
+{
+    "name": "BlockBreaker.View.Tests",
+    "references": ["Kit.Core", "Kit.Unity", "BlockBreaker.Rules", "BlockBreaker.View"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

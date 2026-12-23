@@ -1,0 +1,10 @@
+{
+    "name": "BlockBreaker.Rules.Tests",
+    "references": ["Kit.Core", "BlockBreaker.Rules"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "noEngineReferences": true
+}
