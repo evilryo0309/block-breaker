@@ -4,6 +4,8 @@
 
 2018 年上 Unity 課時做的打磚塊練習，2026 年重做成瀏覽器遊戲。玩法一樣：移動擋板，把球打回去，打完所有磚塊就過關。畫面、聲音和關卡全部重來，磚塊從一排一排變成繞著轉盤的環。
 
+**[作品頁 Work page](https://evilryo0309.github.io/work/block-breaker/)** · **[線上玩 Play in the browser](https://evilryo0309.github.io/demos/block-breaker/)**
+
 ![球打掉一圈一圈的磚塊，中間的轉盤往前走，分數寫在盤面上](docs/play.gif)
 
 ## 玩法
