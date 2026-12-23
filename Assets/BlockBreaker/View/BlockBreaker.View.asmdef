@@ -1,0 +1,5 @@
+{
+    "name": "BlockBreaker.View",
+    "rootNamespace": "BlockBreaker",
+    "references": ["Kit.Core", "Kit.Unity", "BlockBreaker.Rules"]
+}
