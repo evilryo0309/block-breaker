@@ -2,6 +2,8 @@
 
 > A 2018 Unity practice game, remade in 2026 as a browser game: four levels of bricks in rings, touch controls, and a look of its own.
 
+**[在瀏覽器裡玩](https://evilryo0309.github.io/demos/block-breaker/)** · [Play in English](https://evilryo0309.github.io/demos/block-breaker/?lang=en) · [作品頁 Work page](https://evilryo0309.github.io/work/block-breaker/) · [自己跑 Run it yourself](#自己跑)
+
 2018 年上 Unity 課時做的打磚塊練習，2026 年重做成瀏覽器遊戲。玩法一樣：移動擋板，把球打回去，打完所有磚塊就過關。畫面、聲音和關卡全部重來，磚塊從一排一排變成繞著轉盤的環。
 
 ![球打掉一圈一圈的磚塊，中間的轉盤往前走，分數寫在盤面上](docs/play.gif)
