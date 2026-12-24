@@ -26,6 +26,10 @@ namespace BlockBreaker
         public LevelFlow Flow { get; }
         public ScoreBoard Score { get; }
         public Round Round { get; private set; }
+        public Pause Pause { get; } = new Pause();
+
+        /// <summary>True on the screens where there is a level to pause.</summary>
+        public bool CanPause => Flow.Step == FlowStep.Playing || Flow.Step == FlowStep.Cleared;
 
         /// <summary>Seconds of real time since the round began. The round's own clock falls behind it at each hit.</summary>
         public float Time { get; private set; }
@@ -45,17 +49,32 @@ namespace BlockBreaker
             Open(Levels.Demo);
         }
 
-        /// <summary>A round keeps its field to the end, so a turned phone cannot move the walls around the ball.</summary>
-        public void Resize(Field next)
+        /// <summary>
+        /// A round in play keeps its field, so a turned phone cannot move the walls around the ball. The level waits until
+        /// the player turns it back or starts again. The other screens take the new field at once.
+        /// </summary>
+        /// <param name="needsUpright">True when the screen is too low for the game.</param>
+        public void Resize(Field next, bool needsUpright = false)
         {
             field = next;
             if (Flow.Step == FlowStep.Title) Open(Levels.Demo);
+            else if (Flow.Step != FlowStep.Playing) Round = Round.MovedTo(next);
+            Pause.KeepUpright(needsUpright, CanPause);
+            if (!needsUpright) Pause.Turn(Flow.Step == FlowStep.Playing && Round.Field.Tall != next.Tall);
         }
 
-        public void Advance(float dt, in Controls controls, bool press)
+        /// <summary>Opens the pause screen. It stays closed where there is nothing to pause.</summary>
+        public void Halt()
+        {
+            if (CanPause) Pause.Open();
+        }
+
+        /// <param name="choice">What the player chose on the pause screen in this frame.</param>
+        public void Advance(float dt, in Controls controls, bool press, PauseChoice? choice = null)
         {
             dt = Math.Min(dt, LongestFrame);
             happenings.Clear();
+            if (Pause.IsOn && !Resume(choice)) return;
             var before = Flow.Step;
             Flow.Tick(dt);
             if (press) Flow.Press();
@@ -63,6 +82,18 @@ namespace BlockBreaker
             else if (press && Flow.Step == FlowStep.Playing) Round.Launch(happenings);
             Time += dt;
             Play(dt, controls);
+        }
+
+        /// <returns>True when the game runs again.</returns>
+        private bool Resume(PauseChoice? choice)
+        {
+            if (!(choice is PauseChoice chosen) || !Pause.Take(chosen)) return false;
+            if (chosen == PauseChoice.GoOn) return true;
+            Score.ReturnTo(scoreAtStart);
+            if (chosen == PauseChoice.StartAgain) Flow.Restart();
+            else Flow.Leave();
+            Enter();
+            return true;
         }
 
         private void Enter()

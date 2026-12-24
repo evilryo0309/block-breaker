@@ -31,7 +31,7 @@ namespace BlockBreaker
 
         public readonly Field Field;
         public readonly Paddle Paddle;
-        public readonly Ball Ball = new Ball();
+        public readonly Ball Ball;
 
         public Outcome Outcome { get; private set; }
         public float Time { get; private set; }
@@ -50,12 +50,31 @@ namespace BlockBreaker
             this.dice = dice;
             Field = field;
             Paddle = new Paddle(field);
+            Ball = new Ball();
             foreach (var ring in level.Rings)
                 for (var place = 0; place < ring.Places.Length; place++)
                     if (ring.Places[place] != Ring.Empty) bricks.Add(new Brick(field, ring, place));
             Total = bricks.Count(brick => brick.Breakable);
             HoldBall();
         }
+
+        private Round(Round ended, Field field)
+        {
+            level = ended.level;
+            dice = ended.dice;
+            Field = field;
+            Paddle = new Paddle(field, ended.Paddle);
+            Ball = ended.Ball;
+            (Outcome, Time, BallsLeft, Down, Total, Chain) = (ended.Outcome, ended.Time, ended.BallsLeft, ended.Down, ended.Total, ended.Chain);
+            foreach (var brick in ended.bricks) bricks.Add(new Brick(field, brick, Time));
+            // The same place at the dial, or still under the edge when it was lost there.
+            var x = Math.Clamp(Ball.X - ended.Field.DialX + field.DialX, field.Left + Ball.Radius, field.Right - Ball.Radius);
+            var y = Outcome == Outcome.Lost ? field.Height + Ball.Radius * 2f : Ball.Y;
+            Ball.Send(x, y, Ball.DirectionX, Ball.DirectionY);
+        }
+
+        /// <summary>A round that has ended, drawn on another field, with the bricks that are left.</summary>
+        public Round MovedTo(Field field) => new Round(this, field);
 
         public void Launch(List<Happening> log)
         {

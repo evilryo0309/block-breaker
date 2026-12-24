@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kit;
 
 namespace BlockBreaker
 {
@@ -9,6 +10,7 @@ namespace BlockBreaker
         public string Level, Cleared, Lost, Won;
         public string Best, Record, TryAgain, PlayAgain;
         public IReadOnlyList<string> LevelNames;
+        public PauseWords Pause;
 
         /// <summary>True when the words are Chinese and need the Chinese title font.</summary>
         public bool Chinese;
@@ -34,6 +36,7 @@ namespace BlockBreaker
             Record = "新紀錄",
             TryAgain = "再試一次",
             PlayAgain = "再玩一次",
+            Pause = PauseWords.Zh,
         };
 
         public static readonly Words En = new Words
@@ -53,6 +56,7 @@ namespace BlockBreaker
             Record = "New best",
             TryAgain = "Try again",
             PlayAgain = "Play again",
+            Pause = PauseWords.En,
         };
     }
 }

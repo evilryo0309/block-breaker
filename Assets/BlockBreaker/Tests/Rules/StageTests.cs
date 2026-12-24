@@ -133,4 +133,46 @@ public class StageTests
         Assert.That(stage.Trail.Count, Is.InRange(5, 15));
         Assert.That(stage.Trail.Last().What, Is.EqualTo((ball.X, ball.Y)));
     }
+
+    [Test]
+    public void NothingMovesBehindThePauseScreen()
+    {
+        var stage = Launch(Shut);
+        Until(stage, What.WallHit);
+        var (clock, age, trail) = (stage.Clock, stage.Effects[0].Age, stage.Trail.Count);
+
+        stage.Session.Halt();
+        Play(stage, 1f);
+
+        Assert.That((stage.Clock, stage.Effects[0].Age, stage.Trail.Count), Is.EqualTo((clock, age, trail)));
+    }
+
+    [Test]
+    public void ALevelThatStartsAgainShowsNoOldHits()
+    {
+        var stage = Launch(Easy);
+        Until(stage, What.LevelCleared);
+
+        stage.Session.Halt();
+        stage.Advance(Frame, default, press: false, PauseChoice.StartAgain);
+
+        Assert.That(stage.Effects.Select(e => e.What.What), Is.EqualTo(new[] { What.LevelStarted }));
+        Assert.That(stage.Trail, Is.Empty);
+        Assert.That(stage.Shake, Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void AHitIsNotDrawnInTheOldPlaceAfterTheScreenIsTurned()
+    {
+        var stage = Launch(Easy);
+        Until(stage, What.LevelCleared);
+
+        stage.Session.Resize(Rally.Tall);
+        stage.Advance(Frame, default, press: false);
+
+        Assert.That(stage.Session.Flow.Step, Is.EqualTo(FlowStep.Cleared));
+        Assert.That(stage.Effects, Is.Empty);
+        Assert.That(stage.Trail.Count, Is.LessThanOrEqualTo(1));
+        Assert.That(stage.Shake, Is.EqualTo(0f));
+    }
 }

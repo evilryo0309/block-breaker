@@ -43,6 +43,12 @@ namespace BlockBreaker
             Settle(0f);
         }
 
+        internal Brick(Field field, Brick old, float time) : this(field, old.Ring, old.Place)
+        {
+            HitsLeft = old.HitsLeft;
+            Settle(time);
+        }
+
         internal void Settle(float time) =>
             Arc = new Arc(Ring.InnerOf(Ring.Orbit), Ring.OuterOf(Ring.Orbit), home + Ring.TurnAt(time), half);
 

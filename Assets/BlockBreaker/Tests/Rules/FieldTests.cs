@@ -33,6 +33,15 @@ public class FieldTests
         Assert.That(field.Width / field.Height, Is.EqualTo(390f / 664f).Within(1e-4f));
     }
 
+    [TestCase(844, 390, true)]
+    [TestCase(844, 296, true)]
+    [TestCase(932, 430, true)]
+    [TestCase(390, 844, false)]
+    [TestCase(320, 460, false)]
+    [TestCase(1024, 768, false)]
+    [TestCase(1440, 900, false)]
+    public void APhoneHeldSidewaysIsTooLow(int width, int height, bool tooLow) => Assert.That(Field.TooLow(width, height), Is.EqualTo(tooLow));
+
     [TestCase(1920, 1080)]
     [TestCase(390, 844)]
     [TestCase(390, 664)]
