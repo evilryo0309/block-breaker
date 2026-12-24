@@ -27,6 +27,12 @@ namespace BlockBreaker
             Half = field.Tall ? 46f : 56f;
         }
 
+        internal Paddle(Field field, Paddle old) : this(field)
+        {
+            float room = old.field.Right - old.field.Left, share = (old.X - old.field.Left) / room;
+            X = Math.Clamp(field.Left + share * (field.Right - field.Left), field.Left + Half, field.Right - Half);
+        }
+
         public void Move(float dt, in Controls controls)
         {
             var to = X + controls.Steer * Speed * dt;

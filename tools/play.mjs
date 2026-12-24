@@ -1,6 +1,6 @@
 // Plays the web build in headless Chrome with real touches on a 390 px phone, or as a computer player with --keys or
 // --mouse. It checks that the title explains those controls, clears levels, then only launches the balls until the game
-// is over. It fails on any console error.
+// is over and turns the phone on that screen. It fails on any console error.
 //
 //   node tools/play.mjs <buildDir> [--keys | --mouse] [--levels 1] [--lang en] [--size 390x844] [--scale 1] [--calm]
 //                       [--pictures <dir>] [--record <dir>]
@@ -16,6 +16,8 @@ import { openPage, sleep } from './web-smoke.mjs';
 
 const LOOK_EVERY_MS = 60;
 const TRIES = 6;
+/** A wide page under this many pixels high is too low for the game, as in Field.TooLow. */
+const LOWEST_WIDE = 480;
 const LOSE_WITHIN_MS = 180_000;
 /** How far off the target a paddle moved with the keys may stop, in field units. */
 const NEAR = 14;
@@ -43,9 +45,9 @@ if (!buildDir) {
 }
 
 const mobile = !options.keys && !options.mouse;
-const [width, height] = (options.size ?? (mobile ? '390x844' : '1440x900')).split('x').map(Number);
-const screen = { width, height, deviceScaleFactor: Number(options.scale), mobile };
-const page = await openPage(buildDir, { readyText: '[unity-web] ready', query: `?probe&lang=${options.lang}`, screen });
+let [width, height] = (options.size ?? (mobile ? '390x844' : '1440x900')).split('x').map(Number);
+const screenNow = () => ({ width, height, deviceScaleFactor: Number(options.scale), mobile });
+const page = await openPage(buildDir, { readyText: '[unity-web] ready', query: `?probe&lang=${options.lang}`, screen: screenNow() });
 
 const state = async () => JSON.parse((await page.evaluate('window.gameState')) ?? 'null');
 const say = (text) => console.log(text);
@@ -189,6 +191,19 @@ async function clear(level) {
   throw new Error(`Level ${level + 1} was not cleared in ${TRIES} tries`);
 }
 
+/** The end screen stays until the player taps, so it has to be there again after the phone was turned away and back. */
+async function turnThePhone() {
+  for (const name of ['lost-turned', 'lost-turned-back']) {
+    [width, height] = [height, width];
+    await page.resize(screenNow());
+    const paused = width > height && height < LOWEST_WIDE ? 'Upright' : null;
+    await until('the end screen to answer the turned phone', (now) => now.step === 'Lost' && now.paused === paused && now.width > now.height === width > height, 2000);
+    await sleep(300);
+    await picture(name);
+  }
+  say('the end screen is right after each turn');
+}
+
 async function record(dir) {
   mkdirSync(dir, { recursive: true });
   const frames = [];
@@ -242,6 +257,7 @@ try {
     await lose();
     await sleep(1500);
     await picture('lost');
+    if (mobile && !options.record) await turnThePhone();
   }
   if (stopRecording) await stopRecording();
   if (page.errors.length) throw new Error(`${page.errors.length} console errors`);

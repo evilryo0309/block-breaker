@@ -37,7 +37,7 @@ namespace BlockBreaker
             DrawStatus(frame);
             DrawWords(frame);
             DrawIris(frame);
-            DrawMuteButton(frame);
+            DrawButtons(frame);
         }
 
         /// <summary>What every part of one frame needs.</summary>
@@ -63,6 +63,9 @@ namespace BlockBreaker
             public Words Words => Stage.Words;
 
             public float Middle => Field.DialX;
+
+            /// <summary>What the words are laid out in, so they are never too small to read.</summary>
+            public float Unit => View.Unit;
 
             /// <summary>Where the words go: between the rings and the paddle.</summary>
             public float WordsY => (Field.DialY + Ring.OuterOf(Ring.PendulumOrbit) + Field.PaddleLine) / 2f;
@@ -281,11 +284,13 @@ namespace BlockBreaker
         private void DrawStatus(in DialFrame frame)
         {
             if (frame.Flow.Step == FlowStep.Title) return;
-            var view = frame.View;
+            var (view, unit) = (frame.View, frame.Unit);
             for (var i = 0; i < Round.Balls; i++)
-                frame.Shapes.Disc(view.Left + 26f + i * 20f, view.Top + 27f, Ball.Radius, i < frame.Round.BallsLeft ? DialInk.Light : DialInk.ThenDark);
+                frame.Shapes.Disc(view.Left + (26f + i * 20f) * unit, view.Top + 27f * unit, Ball.Radius * unit, i < frame.Round.BallsLeft ? DialInk.Light : DialInk.ThenDark);
             var level = frame.Flow.Level;
-            Body(frame, string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level], frame.Middle, view.Top + 31f, 15f, DialInk.Light.Fade(0.75f));
+            // A phone has no room to spare, so there it stands in the middle between the balls and the pause button.
+            var x = frame.Field.Tall ? frame.Middle - 13f * unit : frame.Middle;
+            Body(frame, string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level], x, view.Top + 31f * unit, 15f * unit, DialInk.Light.Fade(0.75f));
         }
 
         private void DrawWords(in DialFrame frame)
@@ -298,7 +303,7 @@ namespace BlockBreaker
                     return;
                 case FlowStep.Playing:
                     if (age < 1.9f) Title(frame, words.LevelNames[frame.Flow.Level], y, 46f, age - 0.25f, DialInk.Light.Fade(1f - Curve.Seg(age, 1.5f, 1.9f)));
-                    else if (frame.Round.Ball.Held) Body(frame, frame.Stage.HowToLaunch, frame.Middle, y, 17f, DialInk.Now);
+                    else if (frame.Round.Ball.Held) Body(frame, frame.Stage.HowToLaunch, frame.Middle, y, frame.View.AtLeast(17f, 16f), DialInk.Now);
                     return;
                 case FlowStep.Cleared:
                     Title(frame, words.Cleared, y, 54f, age - 0.5f, DialInk.Light);
@@ -316,19 +321,20 @@ namespace BlockBreaker
         private void DrawTitle(in DialFrame frame)
         {
             var (words, field, x) = (frame.Words, frame.Field, frame.Middle);
+            var small = frame.View.AtLeast(15f, 16f);
             var start = field.PaddleLine - 52f;
             if (field.Tall)
             {
-                for (var i = 0; i < Words.NameLines.Count; i++) frame.Painter.Text(wide, Words.NameLines[i], x, start - 116f + i * 45f, 50f, DialInk.Light);
-                Body(frame, words.Subtitle, x, start - 48f, 15f, DialInk.Then);
+                for (var i = 0; i < Words.NameLines.Count; i++) frame.Painter.Text(wide, Words.NameLines[i], x, start - 71f - 10f * (frame.Unit - 1f) + (i - 1) * 45f, 50f, DialInk.Light);
+                Body(frame, words.Subtitle, x, start - 44f, small, DialInk.Then);
             }
             else
             {
                 frame.Painter.Text(wide, Words.Name, x, start - 78f, 50f, DialInk.Light);
-                Body(frame, words.Subtitle, x, start - 48f, 16f, DialInk.Then);
+                Body(frame, words.Subtitle, x, start - 48f, 16f * frame.Unit, DialInk.Then);
             }
             Headline(frame, words.Start, x, start, 28f, DialInk.Now);
-            Body(frame, frame.Stage.HowTo, x, start + 27f, 15f, DialInk.Light.Fade(0.8f));
+            Body(frame, frame.Stage.HowTo, x, start + 27f, small, DialInk.Light.Fade(0.8f));
         }
 
         private void DrawEnd(in DialFrame frame, string title, string again)
@@ -337,7 +343,7 @@ namespace BlockBreaker
             var score = frame.Stage.Session.Score;
             Title(frame, title, y - 22f, 54f, age - 0.5f, DialInk.Light);
             if (age < LevelFlow.EndRest) return;
-            Body(frame, score.IsRecord ? words.Record : words.Best + "  " + score.Best, x, y + 8f, 16f, score.IsRecord ? DialInk.Now : DialInk.Light.Fade(0.8f));
+            Body(frame, score.IsRecord ? words.Record : words.Best + "  " + score.Best, x, y + 8f, 16f * frame.Unit, score.IsRecord ? DialInk.Now : DialInk.Light.Fade(0.8f));
             Headline(frame, again, x, y + 48f, 26f, DialInk.Now);
         }
 
@@ -362,18 +368,13 @@ namespace BlockBreaker
             Dial.Iris(frame.Painter, frame.Field.DialX, frame.Field.DialY, flow.Age / Dial.IrisFor);
         }
 
-        private static void DrawMuteButton(in DialFrame frame)
+        private void DrawButtons(in DialFrame frame)
         {
-            var (shapes, view, ink) = (frame.Shapes, frame.View, DialInk.Light.Fade(0.75f));
-            shapes.Push(MuteButton.X(view), MuteButton.Y(view));
-            shapes.Poly(ink, -10f, -4f, -5f, -4f, 1f, -9f, 1f, 9f, -5f, 4f, -10f, 4f);
-            if (frame.Stage.Muted) shapes.Line(-11f, 11f, 11f, -11f, 2f, ink);
-            else
-            {
-                shapes.Arc(1f, 0f, 6f, -0.8f, 0.8f, 2f, ink);
-                shapes.Arc(1f, 0f, 11f, -0.8f, 0.8f, 2f, ink);
-            }
-            shapes.Pop();
+            var (session, words, stage) = (frame.Stage.Session, frame.Words, frame.Stage);
+            var panel = new PausePanel(frame.Painter, words.Chinese ? serif : wide, sans, words.Chinese);
+            if (session.Pause.IsOn) panel.Screen(PauseScreen.Lay(session.Pause, words.Pause, frame.View), stage.PauseDown);
+            else if (session.CanPause) panel.PauseButton();
+            panel.SoundButton(stage.Muted);
         }
     }
 }

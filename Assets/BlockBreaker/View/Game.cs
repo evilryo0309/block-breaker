@@ -17,28 +17,34 @@ namespace BlockBreaker
         private Stage stage;
         private Painter painter;
         private Speaker speaker;
-        private Vector2Int screen;
+        private readonly PauseControls pauseControls = new PauseControls();
+        /// <summary>Width and height in screen pixels, and how many of them are one pixel of the page.</summary>
+        private Vector3 screen;
         private Vector2 mouse;
         private bool mouseLeads, probed;
+
+        private static Vector3 ScreenNow => new Vector3(Screen.width, Screen.height, WebPage.PixelRatio);
+        private Field FieldNow => Field.Fit(screen.x / screen.z, screen.y / screen.z);
 
         private View View
         {
             get
             {
                 var field = stage.Session.Round.Field;
-                return View.Fit(screen.x, screen.y, field.Width, field.Height);
+                return View.Fit(screen.x, screen.y, field.Width, field.Height, screen.z);
             }
         }
 
         private void Awake()
         {
-            screen = new Vector2Int(Screen.width, Screen.height);
+            screen = ScreenNow;
             mouse = Input.mousePosition;
             var calm = WebPage.ReducedMotion;
             var words = WebPage.Query("lang") == "en" ? Words.En : Words.Zh;
             var seed = (uint)DateTime.Now.Ticks;
-            var session = new Session(Levels.All, Field.Fit(screen.x, screen.y), seed, PlayerPrefs.GetInt(BestKey), calm);
+            var session = new Session(Levels.All, FieldNow, seed, PlayerPrefs.GetInt(BestKey), calm);
             stage = new Stage(session, words, calm) { Touch = WebPage.FingerFirst, Muted = PlayerPrefs.GetInt(MutedKey) == 1 };
+            FitScreen();
             painter = new Painter(paint);
             speaker = new Speaker(gameObject) { Muted = stage.Muted };
             foreach (var sound in Sounds.All) speaker.Prepare(sound);
@@ -52,43 +58,69 @@ namespace BlockBreaker
         private void Update()
         {
             FollowScreen();
+            if (WebPage.WasLeft() || PauseControls.Asked && !Pause.IsOn) stage.Session.Halt();
+            else if (Pause.IsOn) ReadPause();
+            else Play();
+            speaker.Paused = Pause.IsOn;
+            if (probed) WebPage.ShareState(Probe.Describe(stage, View));
+        }
+
+        private Pause Pause => stage.Session.Pause;
+
+        private void ReadPause()
+        {
+            if (Input.GetKeyDown(KeyCode.M)) ToggleSound();
+            var pointer = Pointer.Read();
+            if (pointer.Began && ButtonAt(pointer.BeganAt) == CornerButton.Sound) ToggleSound();
+            var choice = pauseControls.Read(Pause, PauseScreen.Lay(Pause, stage.Words.Pause, View), View);
+            stage.PauseDown = pauseControls.Down;
+            if (choice == null) return;
+            stage.Advance(Time.unscaledDeltaTime, default, press: false, choice);
+            SaveBest();
+            PlaySounds();
+        }
+
+        private void Play()
+        {
             var controls = ReadControls(out var press);
             stage.Advance(Time.unscaledDeltaTime, controls, press);
             if (press) speaker.PlayMusic(Sounds.Music, MusicVolume);
             PlaySounds();
-            if (probed) WebPage.ShareState(Probe.Describe(stage));
         }
 
         private void OnPostRender() => painter.Paint(View, () => look.Draw(painter, stage));
 
         private void FollowScreen()
         {
-            var now = new Vector2Int(Screen.width, Screen.height);
+            var now = ScreenNow;
             if (now == screen) return;
             screen = now;
-            stage.Session.Resize(Field.Fit(now.x, now.y));
+            FitScreen();
         }
+
+        private void FitScreen() => stage.Session.Resize(FieldNow, Field.TooLow(screen.x / screen.z, screen.y / screen.z));
 
         private Controls ReadControls(out bool press)
         {
             if (Input.GetKeyDown(KeyCode.M)) ToggleSound();
             var pointer = Pointer.Read();
-            var forButton = pointer.Began && OnButton(pointer.BeganAt);
-            if (forButton) ToggleSound();
+            var button = pointer.Began ? ButtonAt(pointer.BeganAt) : null;
+            if (button == CornerButton.Sound) ToggleSound();
+            if (button == CornerButton.Pause) stage.Session.Halt();
             if (pointer.Began) stage.Touch = pointer.Touch;
-            press = pointer.Began && !forButton || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return);
+            press = pointer.Began && button == null || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return);
 
             var steer = Steer();
             FollowMouse(pointer, steer);
-            var led = pointer.Touch ? pointer.Held && !OnButton(pointer.At) : mouseLeads;
+            var led = pointer.Touch ? pointer.Held && ButtonAt(pointer.At) == null : mouseLeads;
             View.ToField(pointer.At.x, pointer.At.y, out var x, out _);
             return led ? new Controls(target: x) : new Controls(steer);
         }
 
-        private bool OnButton(Vector2 at)
+        private CornerButton? ButtonAt(Vector2 at)
         {
             View.ToField(at.x, at.y, out var x, out var y);
-            return MuteButton.Holds(View, x, y);
+            return Corner.At(View, x, y, stage.Session.CanPause);
         }
 
         // The paddle follows the mouse without a press. An arrow key takes over until the mouse moves again.
@@ -121,10 +153,14 @@ namespace BlockBreaker
             foreach (var happening in stage.Session.Happenings)
             {
                 speaker.Play(Sounds.For(happening));
-                if (happening.What != What.LevelCleared && happening.What != What.LevelLost) continue;
-                PlayerPrefs.SetInt(BestKey, stage.Session.Score.Best);
-                PlayerPrefs.Save();
+                if (happening.What == What.LevelCleared || happening.What == What.LevelLost) SaveBest();
             }
+        }
+
+        private void SaveBest()
+        {
+            PlayerPrefs.SetInt(BestKey, stage.Session.Score.Best);
+            PlayerPrefs.Save();
         }
     }
 }

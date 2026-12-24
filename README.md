@@ -12,6 +12,8 @@
 
 - 手機：左右拖曳移動擋板，點一下發球。
 - 電腦：擋板跟著滑鼠走，也可以用方向鍵或 A、D。點一下或按空白鍵發球。
+- 暫停：按右上角的暫停鈕，鍵盤是 Esc 或 P。可以繼續、這關重來，或回到標題。離開網頁再回來也會停在這裡。
+- 手機要直著拿。橫拿時畫面太矮，遊戲會停下來請你轉直，轉直就能接著玩。平板直拿、橫拿都能玩，一關玩到一半轉了方向，可以轉回去接著玩，也可以用新的方向重玩這關。
 - 球落在擋板的哪裡，決定它往哪個方向飛：越靠邊，角度越斜。
 - 磚塊亮著幾條，就還要打幾下。暗色、有刻度的磚塊打不掉。
 - 球碰到擋板之前連續打掉的磚塊，一塊比一塊值錢，最多十倍。過關時每剩一顆球加 500 分。
@@ -49,7 +51,7 @@
 
 | 資料夾 | 內容 | 用到 Unity 嗎 |
 | --- | --- | --- |
-| `Assets/Kit/Core` | 可以重用的規則：曲線、停格、關卡流程、分數、圖形、聲音合成 | 沒有 |
+| `Assets/Kit/Core` | 可以重用的規則：曲線、停格、關卡流程、暫停、分數、圖形、聲音合成 | 沒有 |
 | `Assets/Kit/Unity`、`Assets/Kit/Web` | 可以重用的外層：畫圖、觸控、播放、網頁建置 | 有 |
 | `Assets/BlockBreaker/Rules` | 這個遊戲的規則：球、擋板、磚塊、關卡、一場遊戲 | 沒有 |
 | `Assets/BlockBreaker/View` | 把規則畫到螢幕上 | 有 |
@@ -75,13 +77,14 @@ node tools/unity-web.mjs build . ../web     # 做出網頁版
 node tools/play.mjs ../web                  # 用觸控玩完第一關，再讓球掉到結束
 node tools/play.mjs ../web --keys           # 換成鍵盤再玩一次
 node tools/play.mjs ../web --mouse          # 換成滑鼠再玩一次
+node tools/pause.mjs ../web                 # 暫停、離開網頁、轉手機，每個按鈕都按過
 ```
 
 `../web` 是靜態檔案，放到任何網站的任何子路徑都能玩。網址加 `?lang=en` 會換成英文。
 
 ## In English
 
-A 2018 practice game from a Unity course, remade in 2026. The idea is the same: move the paddle, keep the ball in play and break every brick. The art, the sound and the levels are new. The bricks are now rings around a dial, and the first three levels grew out of the three from 2018. It runs in a browser on a phone or a computer. The rules live in assemblies that cannot reference Unity, and tests show that the ball cannot get stuck between walls. Add `?lang=en` to the address to play in English.
+A 2018 practice game from a Unity course, remade in 2026. The idea is the same: move the paddle, keep the ball in play and break every brick. The art, the sound and the levels are new. The bricks are now rings around a dial, and the first three levels grew out of the three from 2018. It runs in a browser on a phone or a computer. A phone has to be upright, and the game waits and says so when it is not. The button in the corner, Esc or P pauses the game. The rules live in assemblies that cannot reference Unity, and tests show that the ball cannot get stuck between walls. Add `?lang=en` to the address to play in English.
 
 ## 致謝 Credits
 

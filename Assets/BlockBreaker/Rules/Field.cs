@@ -8,6 +8,7 @@ namespace BlockBreaker
         private const float WideHeight = 680f, NarrowestWide = 760f, WidestWide = 1280f;
         private const float TallWidth = 390f, ShortestTall = 760f, TallestTall = 844f;
         private const float WidestRoom = 540f;
+        private const float LowestWide = 480f;
 
         public const float DialRadius = 66f;
 
@@ -33,6 +34,9 @@ namespace BlockBreaker
             DialX = width / 2f;
             DialY = Top + 190f;
         }
+
+        /// <summary>True for a phone held sideways, in pixels of the page. The rings alone are higher than its screen.</summary>
+        public static bool TooLow(float pixelWidth, float pixelHeight) => pixelWidth > pixelHeight && pixelHeight < LowestWide;
 
         /// <summary>The field that fills a window of this shape, or comes closest to it.</summary>
         public static Field Fit(float pixelWidth, float pixelHeight)
