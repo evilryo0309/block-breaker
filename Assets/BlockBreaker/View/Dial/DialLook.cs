@@ -98,6 +98,8 @@ namespace BlockBreaker
         private static void DrawRuler(in DialFrame frame)
         {
             var (shapes, field) = (frame.Shapes, frame.Field);
+            // On the smallest phones the buttons and the name of the level need its place.
+            if (field.Tall && frame.Unit > 1.1f) return;
             const float apart = 18f;
             var count = Mathf.FloorToInt((field.Right - field.Left) / 2f / apart);
             for (var i = -count; i <= count; i++)
