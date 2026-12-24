@@ -190,16 +190,241 @@ public class SessionTests
     }
 
     [Test]
-    public void ATurnedPhoneGetsItsNewFieldAtTheNextLevel()
+    public void TurningTheScreenDuringALevelHoldsTheRound()
+    {
+        var session = Start(Shut);
+        session.Advance(Frame, default, press: true);
+        var (time, y) = (session.Round.Time, session.Round.Ball.Y);
+
+        session.Resize(Rally.Tall);
+        Play(session, 1f);
+
+        Assert.That(session.Pause.Step, Is.EqualTo(PauseStep.Turned));
+        Assert.That((session.Round.Time, session.Round.Ball.Y), Is.EqualTo((time, y)));
+        Assert.That(session.Round.Field, Is.SameAs(Rally.Wide));
+    }
+
+    [Test]
+    public void TurningItBackLetsThePlayerGoOnWithTheSameRound()
+    {
+        var session = Start(Shut);
+        session.Advance(Frame, default, press: true);
+        var round = session.Round;
+        session.Resize(Rally.Tall);
+
+        session.Resize(Rally.Wide);
+        Assert.That(session.Pause.Step, Is.EqualTo(PauseStep.Menu));
+        session.Advance(Frame, default, press: false, PauseChoice.GoOn);
+        var time = round.Time;
+        Play(session, 0.5f);
+
+        Assert.That(session.Round, Is.SameAs(round));
+        Assert.That(round.Time, Is.GreaterThan(time + 0.4f));
+    }
+
+    [Test]
+    public void ATurnedScreenCanStartTheLevelAgainInItsNewShape()
+    {
+        var session = Start(Easy, Shut);
+        Clear(session);
+        Play(session, LevelFlow.ClearedFor);
+        session.Resize(Rally.Tall);
+
+        session.Advance(Frame, default, press: false, PauseChoice.StartAgain);
+
+        Assert.That(session.Pause.IsOn, Is.False);
+        Assert.That(session.Round.Field, Is.SameAs(Rally.Tall));
+        Assert.That((session.Flow.Step, session.Flow.Level, session.Score.Now), Is.EqualTo((FlowStep.Playing, 1, 1550)));
+        Assert.That(session.Round.Ball.Held, Is.True);
+    }
+
+    [Test]
+    public void ABrowserBarThatComesOrGoesDoesNotStopTheLevel()
+    {
+        var session = new Session(new[] { Shut }, Rally.Tall, seed: 1, best: 0, calm: false);
+        session.Advance(Frame, default, press: true);
+
+        session.Resize(Rally.Short);
+
+        Assert.That(session.Pause.IsOn, Is.False);
+        Assert.That(session.Round.Field, Is.SameAs(Rally.Tall));
+    }
+
+    [Test]
+    public void APhoneHeldSidewaysHoldsTheLevelUntilItIsUprightAgain()
+    {
+        var session = new Session(new[] { Shut }, Rally.Tall, seed: 1, best: 0, calm: false);
+        session.Advance(Frame, default, press: true);
+        session.Advance(Frame, default, press: true);
+        var (round, time) = (session.Round, session.Round.Time);
+
+        session.Resize(Rally.Wide, needsUpright: true);
+        var log = Play(session, 2f);
+        session.Halt();
+
+        Assert.That(session.Pause.Step, Is.EqualTo(PauseStep.Upright));
+        Assert.That((round.Time, log.Count), Is.EqualTo((time, 0)));
+
+        session.Resize(Rally.Tall);
+        Assert.That(session.Pause.Step, Is.EqualTo(PauseStep.Menu));
+        session.Advance(Frame, default, press: false, PauseChoice.GoOn);
+        Assert.That(session.Round, Is.SameAs(round));
+        Assert.That(round.Time, Is.GreaterThan(time));
+    }
+
+    [Test]
+    public void ATitleSeenSidewaysStartsAsSoonAsThePhoneIsUpright()
+    {
+        var session = new Session(new[] { Easy }, Rally.Wide, seed: 1, best: 0, calm: false);
+
+        session.Resize(Rally.Wide, needsUpright: true);
+        session.Advance(Frame, default, press: true);
+        Assert.That((session.Flow.Step, session.Pause.Step), Is.EqualTo((FlowStep.Title, PauseStep.Upright)));
+
+        session.Resize(Rally.Tall);
+        Assert.That(session.Pause.IsOn, Is.False);
+        Assert.That(session.Round.Field, Is.SameAs(Rally.Tall));
+        session.Advance(Frame, default, press: true);
+        Assert.That(session.Flow.Step, Is.EqualTo(FlowStep.Playing));
+    }
+
+    [Test]
+    public void ALostGameSeenSidewaysIsStillThereWhenThePhoneIsUpright()
+    {
+        var session = new Session(new[] { Shut }, Rally.Tall, seed: 1, best: 0, calm: false);
+        session.Advance(Frame, default, press: true);
+        Lose(session);
+
+        session.Resize(Rally.Wide, needsUpright: true);
+        Play(session, 1f);
+        session.Resize(Rally.Short);
+
+        Assert.That((session.Flow.Step, session.Pause.IsOn), Is.EqualTo((FlowStep.Lost, false)));
+        Assert.That(session.Round.Field, Is.SameAs(Rally.Short));
+    }
+
+    [Test]
+    public void AnEndScreenFillsATurnedScreenAndKeepsWhatIsLeft()
+    {
+        // The upper half can break, and the last brick is out of reach behind a shut ring.
+        var session = Start(Rally.Of(new Ring(2, "1x"), new Ring(1, "x"), new Ring(0, "1")));
+        session.Round.Ball.Send(500f, 70f, 0f, 1f);
+        Lose(session);
+        var (down, score, bricks) = (session.Round.Down, session.Score.Now, session.Round.Bricks.Count(b => b.Alive));
+        Assert.That((session.Flow.Step, down), Is.EqualTo((FlowStep.Lost, 1)));
+
+        session.Resize(Rally.Tall);
+
+        var round = session.Round;
+        Assert.That(round.Field, Is.SameAs(Rally.Tall));
+        Assert.That((session.Flow.Step, round.Outcome, round.BallsLeft, round.Down, session.Score.Now, round.Bricks.Count(b => b.Alive)),
+            Is.EqualTo((FlowStep.Lost, Outcome.Lost, 0, down, score, bricks)));
+        Assert.That(round.Bricks.Select(b => b.X), Is.All.InRange(0f, Rally.Tall.Width));
+        Assert.That(round.Paddle.X, Is.InRange(round.Paddle.Half, Rally.Tall.Width - round.Paddle.Half));
+        Assert.That(session.Pause.IsOn, Is.False);
+    }
+
+    [Test]
+    public void AScreenTurnedAfterALevelGetsTheNextOneInItsNewShape()
     {
         var session = Start(Easy, Easy);
-        session.Resize(Rally.Tall);
         Clear(session);
-        Assert.That(session.Round.Field, Is.SameAs(Rally.Wide));
 
+        session.Resize(Rally.Tall);
+        Assert.That((session.Flow.Step, session.Pause.IsOn, session.Round.Outcome), Is.EqualTo((FlowStep.Cleared, false, Outcome.Cleared)));
+        Assert.That(session.Round.Field, Is.SameAs(Rally.Tall));
         Play(session, LevelFlow.ClearedFor);
 
+        Assert.That((session.Flow.Step, session.Flow.Level, session.Score.Now), Is.EqualTo((FlowStep.Playing, 1, 1550)));
         Assert.That(session.Round.Field, Is.SameAs(Rally.Tall));
+    }
+
+    [Test]
+    public void APauseHoldsEverythingUntilThePlayerGoesOn()
+    {
+        var session = Start(Shut);
+        session.Advance(Frame, default, press: true);
+        var (time, age, x) = (session.Round.Time, session.Flow.Age, session.Round.Paddle.X);
+
+        session.Halt();
+        var log = Play(session, 5f, Away);
+
+        Assert.That((session.Round.Time, session.Flow.Age, session.Round.Paddle.X), Is.EqualTo((time, age, x)));
+        // Sounds answer what happened, so a pause has to be silent.
+        Assert.That(log, Is.Empty);
+
+        session.Advance(Frame, default, press: false, PauseChoice.GoOn);
+        Assert.That(session.Round.Time, Is.GreaterThan(time));
+    }
+
+    [Test]
+    public void APressDoesNotReachThePausedGame()
+    {
+        var session = Start(Shut);
+        session.Halt();
+
+        session.Advance(Frame, default, press: true);
+
+        Assert.That((session.Pause.Step, session.Round.Ball.Held), Is.EqualTo((PauseStep.Menu, true)));
+    }
+
+    [Test]
+    public void StartingAgainGoesBackToTheStartOfTheSameLevel()
+    {
+        var session = Start(Easy, Shut);
+        Clear(session);
+        Play(session, LevelFlow.ClearedFor);
+        session.Advance(Frame, default, press: true);
+        Play(session, 0.5f);
+        var round = session.Round;
+
+        session.Halt();
+        session.Advance(Frame, default, press: false, PauseChoice.StartAgain);
+
+        Assert.That(session.Round, Is.Not.SameAs(round));
+        Assert.That((session.Flow.Step, session.Flow.Level, session.Score.Now), Is.EqualTo((FlowStep.Playing, 1, 1550)));
+        Assert.That(session.Round.Ball.Held, Is.True);
+        Assert.That(session.Happenings.Select(h => h.What), Does.Contain(What.LevelStarted));
+    }
+
+    [Test]
+    public void ALevelStartedAgainAfterItWasClearedPaysOnlyOnce()
+    {
+        var session = Start(Easy, Easy);
+        Clear(session);
+        Assert.That(session.Score.Now, Is.EqualTo(1550));
+
+        session.Halt();
+        session.Advance(Frame, default, press: false, PauseChoice.StartAgain);
+
+        Assert.That((session.Flow.Step, session.Flow.Level, session.Score.Now), Is.EqualTo((FlowStep.Playing, 0, 0)));
+    }
+
+    [Test]
+    public void ThePauseScreenLeadsBackToTheTitle()
+    {
+        var session = Start(Shut);
+        session.Halt();
+
+        session.Advance(Frame, default, press: false, PauseChoice.Title);
+
+        Assert.That((session.Flow.Step, session.Pause.IsOn), Is.EqualTo((FlowStep.Title, false)));
+        session.Advance(Frame, default, press: true);
+        Assert.That((session.Flow.Step, session.Score.Now), Is.EqualTo((FlowStep.Playing, 0)));
+    }
+
+    [Test]
+    public void ThereIsNothingToPauseOnTheTitleAndTheEndScreens()
+    {
+        var title = Open(false, Easy);
+        title.Halt();
+        Assert.That((title.CanPause, title.Pause.IsOn), Is.EqualTo((false, false)));
+
+        var lost = Start(Shut);
+        Assert.That(lost.CanPause, Is.True);
+        Lose(lost);
+        lost.Halt();
+        Assert.That((lost.CanPause, lost.Pause.IsOn), Is.EqualTo((false, false)));
     }
 
     [Test]

@@ -18,8 +18,8 @@ public class LookTests
     [Test]
     public void ALookDrawsEveryScreen([ValueSource(nameof(Looks))] string path, [Values] bool tall, [Values] bool chinese)
     {
-        var (width, height) = tall ? (780, 1688) : (1920, 1080);
-        using var film = new Film(path, width, height, Levels.All, chinese ? Words.Zh : Words.En);
+        var (width, height, ratio) = tall ? (780, 1688, 2f) : (1920, 1080, 1f);
+        using var film = new Film(path, width, height, ratio, Levels.All, chinese ? Words.Zh : Words.En);
         var name = $"{(tall ? "tall" : "wide")}-{(chinese ? "zh" : "en")}";
         var session = film.Session;
 
@@ -36,6 +36,12 @@ public class LookTests
         film.Until(() => session.Round.Down >= 10, () => AutoPlay.Steer(session.Round));
         film.Run(0.16f);
         film.Shoot($"{name}-break");
+        session.Halt();
+        film.Shoot($"{name}-paused");
+        session.Resize(tall ? Field.Fit(1024, 768) : Field.Fit(768, 1024));
+        film.Shoot($"{name}-turned");
+        session.Resize(session.Round.Field);
+        film.Choose(PauseChoice.GoOn);
         film.Until(() => session.Flow.Step != FlowStep.Playing, () => new Controls(target: 0f), press: true);
         film.Run(1.5f);
         film.Shoot($"{name}-lost");
@@ -44,9 +50,17 @@ public class LookTests
     }
 
     [Test]
+    public void ALookAsksForAnUprightPhone([ValueSource(nameof(Looks))] string path, [Values] bool chinese)
+    {
+        using var film = new Film(path, 1688, 692, 2f, Levels.All, chinese ? Words.Zh : Words.En);
+        film.Session.Resize(film.Session.Round.Field, needsUpright: true);
+        film.Shoot($"low-{(chinese ? "zh" : "en")}-upright");
+    }
+
+    [Test]
     public void ALookDrawsEveryLevel([ValueSource(nameof(Looks))] string path, [Values(1, 2, 3, 4)] int level)
     {
-        using var film = new Film(path, 780, 1688, new[] { Levels.All[level - 1] }, Words.Zh);
+        using var film = new Film(path, 780, 1688, 2f, new[] { Levels.All[level - 1] }, Words.Zh);
         var session = film.Session;
         film.Press();
         film.Run(1f);
@@ -66,18 +80,23 @@ public class LookTests
         private readonly Painter painter = new Painter(Shader.Find("Kit/Paint"));
         private readonly RenderTexture target;
         private readonly Stage stage;
+        private readonly float ratio;
 
         public Session Session => stage.Session;
 
-        public Film(string path, int width, int height, IReadOnlyList<Level> levels, Words words)
+        /// <param name="ratio">Screen pixels in one pixel of the page.</param>
+        public Film(string path, int width, int height, float ratio, IReadOnlyList<Level> levels, Words words)
         {
+            this.ratio = ratio;
             look = AssetDatabase.LoadAssetAtPath<Look>(path);
-            var session = new Session(levels, Field.Fit(width, height), seed: 7, best: 0, calm: false);
+            var session = new Session(levels, Field.Fit(width / ratio, height / ratio), seed: 7, best: 0, calm: false);
             stage = new Stage(session, words, calm: false) { Touch = height > width };
             target = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32);
         }
 
         public void Press() => stage.Advance(Frame, default, press: true);
+
+        public void Choose(PauseChoice choice) => stage.Advance(Frame, default, press: false, choice);
 
         public void Run(float seconds)
         {
@@ -99,7 +118,7 @@ public class LookTests
             var field = Session.Round.Field;
             RenderTexture.active = target;
             GL.Clear(true, true, Color.black);
-            painter.Paint(View.Fit(target.width, target.height, field.Width, field.Height), () => look.Draw(painter, stage));
+            painter.Paint(View.Fit(target.width, target.height, field.Width, field.Height, ratio), () => look.Draw(painter, stage));
             var picture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             RenderTexture.active = null;
